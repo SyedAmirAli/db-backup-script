@@ -20,7 +20,11 @@ Developed on Linux Mint 22.3 (Ubuntu 24.04 base). Run with `sudo`.
 | Zip password | `7z` (`sudo apt install p7zip-full`) |
 | Upload | `curl` with `--aws-sigv4` (tested with 8.5) |
 
-Both scripts connect to the **local** server only.
+Both scripts connect to a server on the same machine only.
+
+`pg-backup.sh` also works with **PostgreSQL in Docker**: if the host has no `postgres` user and exactly one container
+runs the official `postgres` image, it is used automatically. Otherwise set `PG_DOCKER_CONTAINER` (and optionally
+`PG_USER`) in `.env`. The PostgreSQL tools then come from the container. `mysql-backup.sh` does not support Docker yet.
 
 ## Setup
 

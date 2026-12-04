@@ -11,10 +11,44 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 ENV_FILE=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.env
 [ "$(id -u)" -eq 0 ] || die "run with sudo"
 
-pg() { (cd / && runuser -u postgres -- "$@"); }
+# Run a PostgreSQL tool on the host, or inside a Docker container.
+CONTAINER= DBUSER=
+pg() {
+    if [ -z "$CONTAINER" ]; then
+        (cd / && runuser -u postgres -- "$@")
+        return
+    fi
+    local tool=$1; shift
+    if [ "$tool" = pg_restore ]; then
+        docker exec -i "$CONTAINER" "$tool" -U "$DBUSER" "$@"
+    else
+        # No -i: it would swallow the keys typed into this script.
+        docker exec "$CONTAINER" "$tool" -U "$DBUSER" "$@" </dev/null
+    fi
+}
+
+# Use PG_DOCKER_CONTAINER from .env, or find the container if the host has no PostgreSQL.
+detect_target() {
+    if [ -f "$ENV_FILE" ]; then
+        CONTAINER=$(env_get PG_DOCKER_CONTAINER)
+        DBUSER=$(env_get PG_USER)
+    fi
+    if [ -z "$CONTAINER" ]; then
+        id -u postgres >/dev/null 2>&1 && return 0
+        command -v docker >/dev/null || die "no local 'postgres' user and no docker found"
+        local found
+        found=$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /(^|\/)postgres(:|@|$)/ {print $1}')
+        [ -n "$found" ] || die "no PostgreSQL container found; set PG_DOCKER_CONTAINER in $ENV_FILE"
+        [[ $found != *$'\n'* ]] || die "several PostgreSQL containers; set PG_DOCKER_CONTAINER in $ENV_FILE to one of: ${found//$'\n'/ }"
+        CONTAINER=$found
+    fi
+    [ -n "$DBUSER" ] || DBUSER=$(docker exec "$CONTAINER" printenv POSTGRES_USER </dev/null) || DBUSER=postgres
+    echo "Using Docker container: $CONTAINER (user $DBUSER)"
+}
 sql() { pg psql -XAt -v ON_ERROR_STOP=1 -d postgres -c "$1"; }
 
 load_dbs() {
+    [ -n "$CONTAINER" ] || detect_target
     local out
     out=$(sql "SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn ORDER BY 1") || die "cannot reach PostgreSQL"
     mapfile -t DBS <<<"$out"
