@@ -100,3 +100,7 @@ Accounts are **not** restored automatically; on a new server load `globals.sql` 
 
 An early, small project. It has been checked with stand-in database commands and a local mock of the upload API.
 Test a real backup **and** restore on your own setup before relying on it.
+
+## License
+
+[MIT](LICENSE)
