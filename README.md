@@ -66,6 +66,26 @@ Menu keys: **Up/Down** move, **Space** select, **a** all/none, **Enter** submit,
 
 After a backup the script asks whether to upload it. The local zip is kept either way.
 
+## Create a database for a project
+
+`pg-create.sh` and `mysql-create.sh` create a user, a database and a `<name>_shadow` database
+(for example for `prisma migrate dev`).
+
+```bash
+sudo bash pg-create.sh                        # asks for everything and prints the URLs
+sudo bash pg-create.sh /path/to/project/.env  # reads and writes that file
+```
+
+With a project `.env`, the keys `DATABASE_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `DATABASE_HOST` and
+`DATABASE_PORT` are used if present and asked for otherwise. The script writes them back with `DATABASE_URL` and
+`SHADOW_DATABASE_URL`. This is the project's `.env`, not the one used for backups.
+
+- An empty password generates a random one, stored in the project `.env` or printed once.
+- An existing database is dropped only if you type `confirm`.
+- An existing user's password is never changed. It is verified, except for PostgreSQL in Docker.
+- MySQL users are created for local connections only.
+- A database server that logs all statements will also log the new password.
+
 ## What is in the zip
 
 | | PostgreSQL | MySQL |
